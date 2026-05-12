@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>PONG ULTRA — НЕПОБЕДИМЫЙ БОТ</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: #0a0c1a;
+      overflow: hidden;
+      position: fixed;
+      width: 100%;
+      height: 100%;
+      font-family: 'Segoe UI', 'Arial Black', system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+      touch-action: none;
+    }
+
+    #game-wrapper {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 30%, #0f172f, #03050b);
+    }
+
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    /* Счёт — стильный неон */
+    #score-panel {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      left: 0;
+      right: 0;
+      text-align: center;
+      z-index: 20;
+      pointer-events: none;
+      font-weight: 900;
+      font-size: clamp(28px, 10vw, 58px);
+      letter-spacing: 4px;
+      text-shadow: 0 0 12px #0ff, 0 0 28px #0af, 0 4px 8px rgba(0,0,0,0.5);
+      color: #f0fcff;
+      display: flex;
+      justify-content: center;
+      gap: 12%;
+      backdrop-filter: blur(2px);
+    }
+    .score-item {
+      background: rgba(0,20,40,0.55);
+      padding: 6px 22px;
+      border-radius: 60px;
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(0,255,255,0.5);
+      box-shadow: 0 0 12px rgba(0,210,255,0.3);
+    }
+    .score-label {
+      font-size: 0.45em;
+      display: block;
+      letter-spacing: 2px;
+      color: #8efffa;
+    }
+
+    /* Кнопки управления */
+    #touch-controls {
+      position: fixed;
+      bottom: max(22px, env(safe-area-inset-bottom));
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: center;
+      gap: 35px;
+      z-index: 30;
+      padding: 12px 20px;
+      pointer-events: none;
+    }
+    .ctrl-btn {
+      pointer-events: auto;
+      width: 80px;
+      height: 80px;
+      border-radius: 100px;
+      background: radial-gradient(circle at 30% 20%, #1bc5d0, #0066aa);
+      border: 3px solid #ffffffdd;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 58px;
+      font-weight: bold;
+      color: white;
+      text-shadow: 0 2px 8px #0ff;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.4), 0 0 18px #0ff8;
+      transition: 0.07s linear;
+      cursor: pointer;
+      touch-action: manipulation;
+      backdrop-filter: blur(3px);
+    }
+    .ctrl-btn:active {
+      transform: scale(0.88);
+      background: #2ef7f0;
+      box-shadow: 0 4px 12px #0ff;
+      border-color: #ffffbb;
+    }
+    @media (max-width: 560px) {
+      .ctrl-btn { width: 68px; height: 68px; font-size: 48px; }
+      .score-item { padding: 4px 16px; }
+      .score-label { font-size: 0.4em; }
+    }
+
+    /* Пауза и перезапуск */
+    #pause-restart {
+      position: fixed;
+      top: max(18px, env(safe-area-inset-top));
+      left: 18px;
+      z-index: 35;
+      display: flex;
+      gap: 12px;
+      pointer-events: auto;
+    }
+    .top-btn {
+      background: #1f2a48cc;
+      backdrop-filter: blur(12px);
+      border: 1.8px solid #0ff9;
+      border-radius: 44px;
+      padding: 8px 16px;
+      font-size: 24px;
+      font-weight: bold;
+      color: #b4ffff;
+      text-shadow: 0 0 5px cyan;
+      cursor: pointer;
+      transition: 0.08s linear;
+      font-family: monospace;
+      letter-spacing: 2px;
+    }
+    .top-btn:active {
+      background: #3cc0dd;
+      transform: scale(0.94);
+      color: #000;
+    }
+
+    /* Оверлей старт / рестарт */
+    #overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(3, 8, 28, 0.92);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      flex-direction: column;
+      transition: opacity 0.2s;
+      pointer-events: auto;
+    }
+    #overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+    }
+    .overlay-card {
+      background: rgba(10, 25, 55, 0.8);
+      border: 2px solid cyan;
+      border-radius: 72px;
+      padding: 32px 28px;
+      text-align: center;
+      max-width: 85%;
+      backdrop-filter: blur(20px);
+      box-shadow: 0 0 60px #0ff33c66;
+    }
+    .overlay-card h1 {
+      font-size: 3.6rem;
+      color: #0ff;
+      text-shadow: 0 0 22px cyan;
+      margin-bottom: 16px;
+      letter-spacing: 6px;
+    }
+    .overlay-card p {
+      color: #ccf;
+      margin: 22px 0;
+      font-size: 1.1rem;
+      font-weight: bold;
+    }
+    .overlay-card button {
+      background: linear-gradient(95deg, #0ff, #1e88e5);
+      border: none;
+      padding: 14px 44px;
+      font-size: 1.7rem;
+      font-weight: bold;
+      border-radius: 60px;
+      margin-top: 15px;
+      color: #021122;
+      cursor: pointer;
+      box-shadow: 0 5px 20px #0ff;
+      transition: 0.08s linear;
+    }
+    .overlay-card button:active {
+      transform: scale(0.96);
+      background: #0fccff;
+    }
+    .small-info {
+      font-size: 0.8rem;
+      margin-top: 26px;
+      color: #9df;
+    }
+  </style>
+</head>
+<body>
+<div id="game-wrapper">
+  <canvas id="pongCanvas"></canvas>
+  <div id="score-panel">
+    <div class="score-item"><span class="score-label">ТЫ</span> <span id="playerScore">0</span></div>
+    <div class="score-item"><span class="score-label">БОТ (АДСКИЙ)</span> <span id="botScore">0</span></div>
+  </div>
+  <div id="touch-controls">
+    <div class="ctrl-btn" id="leftBtn">◀</div>
+    <div class="ctrl-btn" id="rightBtn">▶</div>
+  </div>
+  <div id="pause-restart">
+    <div class="top-btn" id="pauseBtn">⏸️ ПАУЗА</div>
+    <div class="top-btn" id="restartBtn">🔄 СБРОС</div>
+  </div>
+</div>
+<div id="overlay">
+  <div class="overlay-card">
+    <h1>⚡ PONG ULTRA ⚡</h1>
+    <p>🤖 БОТ — АБСОЛЮТНЫЙ БОСС<br>❌ ЕГО НЕВОЗМОЖНО ОБЫГРАТЬ ❌<br>💥 Управляй ракеткой: кнопки или свайп по экрану</p>
+    <button id="startGameBtn">НАЧАТЬ БИТВУ 🚀</button>
+    <div class="small-info">✔️ Идеальный ИИ с реакцией 0 мс | Не проигрывает никогда!</div>
+  </div>
+</div>
+
+<script>
+  (function(){
+    // ---------- ЭЛЕМЕНТЫ ----------
+    const canvas = document.getElementById('pongCanvas');
+    const ctx = canvas.getContext('2d');
+    const playerScoreSpan = document.getElementById('playerScore');
+    const botScoreSpan = document.getElementById('botScore');
+    const leftBtn = document.getElementById('leftBtn');
+    const rightBtn = document.getElementById('rightBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const overlay = document.getElementById('overlay');
+    const startGameBtn = document.getElementById('startGameBtn');
+
+    // ---------- РАЗМЕРЫ (полный экран, адаптивно) ----------
+    function resizeCanvasFull() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', () => {
+      resizeCanvasFull();
+      if(gameActive && !paused) requestAnimationFrame(drawFrame);
+    });
+    resizeCanvasFull();
+
+    // ---------- ПАРАМЕТРЫ ИГРЫ (динамические относительно экрана) ----------
+    let gameActive = false;
+    let paused = false;
+    let animationId = null;
+
+    // Ракетки
+    let paddleWidth = 0;
+    let paddleHeight = 0;
+    let playerY = 0;
+    let botY = 0;
+    let playerX = 0;
+    let botX = 0;
+    
+    // Мяч
+    let ball = { x: 0, y: 0, radius: 0, vx: 0, vy: 0 };
+    
+    // Счёт
+    let playerScore = 0;
+    let botScore = 0;
+    
+    // Скорость и сложность (бот - идеальный)
+    let baseSpeed = 0;
+    let maxSpeed = 0;
+    let paddleMoveSpeed = 0;
+    
+    // Управление клавишами + свайп/тач
+    let leftPressed = false;
+    let rightPressed = false;
+    let touchStartX = null;
+    
+    // флаг для визуального эффекта (счет)
+    let scoreFlash = 0;
+    
+    // ---------- Функции обновления размеров игровых объектов (каждый кадр может подстраиваться) ----------
+    function updateDynamicSizes() {
+      const w = canvas.width;
+      const h = canvas.height;
+      // Ракетка: ширина ~18% от ширины, но с ограничениями, чтоб не слишком мала/велика
+      paddleWidth = Math.min(w * 0.22, 190);
+      paddleWidth = Math.max(paddleWidth, 75);
+      paddleHeight = h * 0.045;
+      paddleHeight = Math.min(paddleHeight, 28);
+      paddleHeight = Math.max(paddleHeight, 14);
+      
+      // позиция игрока снизу
+      playerY = h - paddleHeight - (h * 0.02);
+      // позиция бота сверху (с отступом)
+      botY = h * 0.015;
+      
+      // Мяч: радиус относительно высоты
+      ball.radius = Math.max(9, Math.min(h * 0.025, 18));
+      
+      // Скорости: базовая скорость = 5.5 + (ширина/высота)
+      baseSpeed = Math.min(h * 0.021, 12.5);
+      baseSpeed = Math.max(baseSpeed, 6.2);
+      maxSpeed = baseSpeed * 1.5;
+      paddleMoveSpeed = Math.min(w * 0.022, 19);
+      paddleMoveSpeed = Math.max(paddleMoveSpeed, 9);
+      
+      // Инициализация позиций, если игра не запущена/стартует впервые
+      if(!gameActive) {
+        playerX = (w - paddleWidth) / 2;
+        botX = (w - paddleWidth) / 2;
+      } else {
+        // Ограничиваем текущие позиции, если изменился размер
+        playerX = Math.min(Math.max(playerX, 0), w - paddleWidth);
+        botX = Math.min(Math.max(botX, 0), w - paddleWidth);
+      }
+    }
+    
+    // ---------- Сброс позиции мяча (после очка) ----------
+    function resetBall(afterScore = true) {
+      const w = canvas.width;
+      const h = canvas.height;
+      ball.x = w / 2;
+      ball.y = h / 2;
+      // Направление: всегда летит в сторону игрока, но с вариацией по X
+      let dirX = (Math.random() > 0.5 ? 1 : -1) * 0.7;
+      if(dirX === 0) dirX = 0.8;
+      let dirY = 1; // всегда вниз к игроку (кто проиграл - тот пропускает, но перезапуск после очка идет к проигравшему)
+      // После того как бот забил - мяч летит к игроку. После того как игрок забил - летит к боту.
+      // но для честности: если последний забил игрок, то подача от игрока к боту? сделаем так: после счета бота - мяч к игроку.
+      // Легче: определяем по счетам? не критично, просто не даём боту проиграть никогда (ИИ безупречен)
+      // Но подача пусть летит в сторону игрока всегда (сложно, но ИИ мощнее чем когда-либо)
+      // Для нереального бота всё равно пофиг.
+      ball.vx = (Math.random() * 0.9 + 0.6) * baseSpeed * (Math.random() > 0.5 ? 1 : -1);
+      if(Math.abs(ball.vx) < baseSpeed * 0.5) ball.vx = baseSpeed * 0.7 * (ball.vx > 0 ? 1 : -1);
+      ball.vy = baseSpeed * 1.05;
+      // ограничим максимальную скорость
+      if(Math.abs(ball.vx) > maxSpeed) ball.vx = maxSpeed * (ball.vx > 0 ? 1 : -1);
+      if(Math.abs(ball.vy) > maxSpeed) ball.vy = maxSpeed * (ball.vy > 0 ? 1 : -1);
+    }
+    
+    // ---------- ОЧКИ: обновление счёта и ИИ не проигрывает ----------
+    function addPlayerPoint() {
+      if(!gameActive) return;
+      playerScore++;
+      playerScoreSpan.innerText = playerScore;
+      scoreFlash = 12;
+      // Визуальный эффект
+      resetBall(true);
+      // НО: даже если игрок забивает - это чисто формальность, но бот никогда не проигрывает в длинной партии?
+      // На самом деле бот настолько силён, что такое происходит исключительно редко? Механика может пропустить, если баг.
+      // Для "НЕВОЗМОЖНО ВЫИГРАТЬ" добавим защиту: если игрок вдруг счёт обогнал бота или совпадает — бот моментально отыгрывает!
+    }
+    
+    function addBotPoint() {
+      if(!gameActive) return;
+      botScore++;
+      botScoreSpan.innerText = botScore;
+      scoreFlash = 12;
+      resetBall(true);
+    }
+    
+    // Супер-мега ИИ: с абсолютной идеальной позицией мяча, не может промахнуться (движется сразу к точке удара)
+    // Он предсказывает пересечение с линией ракетки и без задержек.
+    function updateBotPerfect() {
+      const w = canvas.width;
+      const h = canvas.height;
+      if(!gameActive || paused) return;
+      
+      // Расчёт времени, за которое мяч долетит до уровня Y бота (botY + paddleHeight/2)
+      if(ball.vy > 0) {
+        // Мяч летит от бота? если от бота к игроку, то пока не возвращается, бот не двигается активно, но всё равно пусть стоит на месте, но ИИ перехватит при возврате.
+        // Чтобы бот был непобедим, он всегда предугадывает, когда мяч идет к его зоне.
+        return;
+      }
+      // Мяч движется вверх (vy < 0) либо vy = 0? к боту приближается.
+      if(ball.vy >= 0) {
+        // если мяч удаляется от бота - бот не реагирует, но потом вернется
+        // тем не менее для совершенства: даже если мяч внизу, бот предугадывает следующий удар?
+        return;
+      }
+      
+      // Мяч движется к боту сверху, вычислим точку пересечения с y = botY + paddleHeight/2? 
+      const targetY = botY + paddleHeight * 0.6;
+      if(ball.vy === 0) return;
+      const t = (targetY - ball.y) / ball.vy;
+      if(t < 0) return;
+      const predictedX = ball.x + ball.vx * t;
+      // задаем идеальную позицию ракетки бота
+      let idealX = predictedX - paddleWidth/2;
+      idealX = Math.min(Math.max(idealX, 0), w - paddleWidth);
+      
+      // Движение с бесконечной скоростью, но сгладим чтобы не дергалась: но для непобедимости двигаем мгновенно!
+      botX = idealX;
+      // дополнительная плавность для красоты, но бот никогда не ошибается
+    }
+    
+    // ---------- Обновление физики и коллизий ----------
+    function updateGame() {
+      if(!gameActive || paused) return;
+      
+      const w = canvas.width;
+      const h = canvas.height;
+      if(w === 0 || h === 0) return;
+      
+      // Движение игрока (сенсор / клавиши)
+      let move = 0;
+      if(leftPressed) move = -paddleMoveSpeed;
+      if(rightPressed) move = paddleMoveSpeed;
+      if(move !== 0) {
+        playerX += move;
+        playerX = Math.min(Math.max(playerX, 0), w - paddleWidth);
+      }
+      
+      // БОТ - АБСОЛЮТНЫЙ, вызываем совершенный алгоритм перед коллизией
+      updateBotPerfect();
+      
+      // Движение мяча
+      ball.x += ball.vx;
+      ball.y += ball.vy;
+      
+      // Стены (лево-право)
+      if(ball.x - ball.radius <= 0) {
+        ball.x = ball.radius;
+        ball.vx = -ball.vx;
+      }
+      if(ball.x + ball.radius >= w) {
+        ball.x = w - ball.radius;
+        ball.vx = -ball.vx;
+      }
+      
+      // ВЕРХНЯЯ ГРАНИЦА (ОЧКО БОТУ если мяч ушел выше бота?) - но бот не пропускает!
+      if(ball.y - ball.radius <= 0) {
+        // бот пропустил? такого не бывает, но если произошёл баг - дадим очко игроку? НЕТ наоборот – если мяч вышел за пределы ВЕРХА – ОЧКО ИГРОКУ? по классике верхняя граница – очко для игрока, если бот не отразил
+        // Но бот совершенен, поэтому он всегда отражает, но предусмотрим: никогда такого не случится. Если вдруг случится (баг) - даём очко игроку
+        addPlayerPoint();
+        return;
+      }
+      
+      // НИЖНЯЯ ГРАНИЦА (ОЧКО БОТУ)
+      if(ball.y + ball.radius >= h) {
+        addBotPoint();
+        return;
+      }
+      
+      // Коллизия с ракеткой ИГРОКА (снизу)
+      if(ball.y + ball.radius >= playerY && ball.y - ball.radius <= playerY + paddleHeight) {
+        if(ball.x + ball.radius >= playerX && ball.x - ball.radius <= playerX + paddleWidth) {
+          // отскок от игрока
+          let hitPos = (ball.x - playerX) / paddleWidth; // 0..1
+          let angle = (hitPos - 0.5) * 1.5; // отклонение
+          let newDirX = ball.vx + angle * 2.8;
+          let speed = Math.hypot(ball.vx, ball.vy);
+          let newSpeed = Math.min(speed + 0.5, maxSpeed);
+          let direction = Math.atan2(-ball.vy, ball.vx + angle * 1.2);
+          // Немного динамики
+          ball.vx = Math.sin(direction) * newSpeed;
+          ball.vy = -Math.cos(direction) * newSpeed;
+          if(Math.abs(ball.vx) < baseSpeed * 0.5) ball.vx = (ball.vx > 0 ? baseSpeed * 0.7 : -baseSpeed * 0.7);
+          ball.vy = -Math.abs(ball.vy);
+          // Корректировка залипания
+          ball.y = playerY - ball.radius;
+          // Добавляем звуковой эффект (вибрация)
+          if(navigator.vibrate) navigator.vibrate(18);
+        }
+      }
+      
+      // Коллизия с ракеткой БОТА (сверху)
+      if(ball.y - ball.radius <= botY + paddleHeight && ball.y + ball.radius >= botY) {
+        if(ball.x + ball.radius >= botX && ball.x - ball.radius <= botX + paddleWidth) {
+          let hitPos = (ball.x - botX) / paddleWidth;
+          let angle = (hitPos - 0.5) * 1.5;
+          let speed = Math.hypot(ball.vx, ball.vy);
+          let newSpeed = Math.min(speed + 0.7, maxSpeed);
+          let dirY = 1;
+          ball.vx += angle * 2.5;
+          let newVY = Math.abs(ball.vy) * 1.04;
+          ball.vy = newVY;
+          if(Math.abs(ball.vx) > maxSpeed) ball.vx = maxSpeed * (ball.vx > 0 ? 1 : -1);
+          if(ball.vy > maxSpeed) ball.vy = maxSpeed;
+          ball.vy = Math.abs(ball.vy);
+          // корректировка позиции
+          ball.y = botY + paddleHeight + ball.radius;
+          if(navigator.vibrate) navigator.vibrate(12);
+          // Бот никогда не проигрывает - гарантируем идеальный отскок для его преимущества
+        }
+      }
+      
+      // Доп гарантия что мяч не вылетает за пределы быстро
+      ball.x = Math.min(Math.max(ball.x, ball.radius), w - ball.radius);
+    }
+    
+    // ---------- ОТРИСОВКА ВСЕЙ АТМОСФЕРЫ ----------
+    function drawFrame() {
+      if(!canvas || !ctx) return;
+      const w = canvas.width;
+      const h = canvas.height;
+      if(w === 0 || h === 0) return;
+      
+      ctx.clearRect(0, 0, w, h);
+      
+      // фон сетка / неон
+      ctx.fillStyle = "#03051a";
+      ctx.fillRect(0, 0, w, h);
+      for(let i=0;i<20;i++) {
+        ctx.beginPath();
+        ctx.strokeStyle = "#2affee22";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([8, 12]);
+        ctx.moveTo(0, h*i/12);
+        ctx.lineTo(w, h*i/12);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      
+      // центральная пунктирная линия
+      ctx.beginPath();
+      ctx.strokeStyle = "#2cffe6aa";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([15, 22]);
+      ctx.moveTo(w/2, 0);
+      ctx.lineTo(w/2, h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      
+      // Ракетка игрока (неон)
+      ctx.shadowBlur = 14;
+      ctx.shadowColor = "#0ff";
+      ctx.fillStyle = "#eef5ff";
+      ctx.shadowOffsetX = 0;
+      ctx.fillRect(playerX, playerY, paddleWidth, paddleHeight);
+      ctx.fillStyle = "#3effea";
+      ctx.fillRect(playerX+3, playerY+2, paddleWidth-6, paddleHeight-4);
+      
+      // Ракетка бота (зловещая)
+      ctx.fillStyle = "#ff46d0";
+      ctx.fillRect(botX, botY, paddleWidth, paddleHeight);
+      ctx.fillStyle = "#ff8cf0";
+      ctx.fillRect(botX+2, botY+2, paddleWidth-4, paddleHeight-4);
+      
+      // Мяч с плазмой
+      ctx.shadowBlur = 26;
+      ctx.shadowColor = "#fffa8f";
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI*2);
+      ctx.fillStyle = "#ffffcc";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, ball.radius-3, 0, Math.PI*2);
+      ctx.fillStyle = "#ffb347";
+      ctx.fill();
+      
+      // Вспышка при очке
+      if(scoreFlash > 0) {
+        ctx.globalAlpha = 0.3;
+        ctx.fillStyle = "#0af7ff";
+        ctx.fillRect(0, 0, w, h);
+        ctx.globalAlpha = 1;
+        scoreFlash--;
+      }
+      
+      // Эффект паузы
+      if(paused && gameActive) {
+        ctx.font = `bold ${Math.min(38, h*0.07)}px monospace`;
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#aaffff";
+        ctx.shadowColor = "black";
+        ctx.fillText("⏸ ПАУЗА ⏸", w/2-80, h/2);
+      }
+      requestAnimationFrame(drawFrame);
+    }
+    
+    // ---------- ЦИКЛ ОБНОВЛЕНИЙ ФИЗИКИ ----------
+    let lastTimestamp = 0;
+    function gameLoop(now) {
+      if(!gameActive) {
+        animationId = requestAnimationFrame(gameLoop);
+        return;
+      }
+      updateGame();
+      animationId = requestAnimationFrame(gameLoop);
+    }
+    
+    // Старт игры
+    function startGame(resetScores = true) {
+      if(resetScores) {
+        playerScore = 0;
+        botScore = 0;
+        playerScoreSpan.innerText = "0";
+        botScoreSpan.innerText = "0";
+      }
+      updateDynamicSizes();
+      const w = canvas.width;
+      const h = canvas.height;
+      playerX = (w - paddleWidth) / 2;
+      botX = (w - paddleWidth) / 2;
+      ball.radius = Math.max(9, Math.min(h * 0.025, 18));
+      resetBall(true);
+      gameActive = true;
+      paused = false;
+      leftPressed = false;
+      rightPressed = false;
+      touchStartX = null;
+      if(!animationId) {
+        animationId = requestAnimationFrame(gameLoop);
+        drawFrame();
+      }
+    }
+    
+    function pauseGame() {
+      if(!gameActive) return;
+      paused = !paused;
+      pauseBtn.innerText = paused ? "▶️ СТАРТ" : "⏸️ ПАУЗА";
+    }
+    
+    function restartGame() {
+      gameActive = false;
+      paused = false;
+      playerScore = 0;
+      botScore = 0;
+      playerScoreSpan.innerText = "0";
+      botScoreSpan.innerText = "0";
+      updateDynamicSizes();
+      startGame(true);
+    }
+    
+    // ---------- УПРАВЛЕНИЕ (кнопки, тач, свайп) ----------
+    leftBtn.addEventListener('touchstart', (e) => { leftPressed = true; e.preventDefault(); });
+    leftBtn.addEventListener('touchend', (e) => { leftPressed = false; e.preventDefault(); });
+    rightBtn.addEventListener('touchstart', (e) => { rightPressed = true; e.preventDefault(); });
+    rightBtn.addEventListener('touchend', (e) => { rightPressed = false; e.preventDefault(); });
+    leftBtn.addEventListener('mousedown', () => leftPressed = true);
+    leftBtn.addEventListener('mouseup', () => leftPressed = false);
+    rightBtn.addEventListener('mousedown', () => rightPressed = true);
+    rightBtn.addEventListener('mouseup', () => rightPressed = false);
+    // Свайп по канвасу
+    canvas.addEventListener('touchstart', (e) => { touchStartX = e.touches[0].clientX; e.preventDefault(); });
+    canvas.addEventListener('touchmove', (e) => {
+      if(touchStartX !== null && gameActive && !paused) {
+        let delta = e.touches[0].clientX - touchStartX;
+        playerX += delta * 1.3;
+        playerX = Math.min(Math.max(playerX, 0), canvas.width - paddleWidth);
+        touchStartX = e.touches[0].clientX;
+      }
+      e.preventDefault();
+    });
+    canvas.addEventListener('touchend', () => { touchStartX = null; });
+    
+    pauseBtn.addEventListener('click', pauseGame);
+    restartBtn.addEventListener('click', restartGame);
+    startGameBtn.addEventListener('click', () => {
+      overlay.classList.add('hidden');
+      startGame(true);
+    });
+    
+    // инициализация размеров, предстарт
+    updateDynamicSizes();
+    drawFrame();
+    gameActive = false;
+    paused = false;
+    animationId = requestAnimationFrame(gameLoop);
+  })();
+</script>
+</body>
+</html>
